@@ -69,5 +69,9 @@
       "linkedin": "https://linkedin.com/company/mintlify"
     }
   },
-  "description": "شامل"
+  "description": "شامل",
+  "background": {
+    "image": "/favicon.svg",
+    "decoration": "gradient"
+  }
 }
