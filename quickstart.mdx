@@ -1,47 +1,60 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "Install HISN Control Center, start the API and the web app, and open the dashboard on your machine."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+This guide runs the HISN Control Center API and web app on your machine and opens the dashboard.
 
 ## Prerequisites
 
 Before you begin, you must have:
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+- Node.js 18 or later
+- npm
+- A local copy of the HISN repository that contains the Control Center
 
 ## Get started
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="Install dependencies">
+    From the repository root, install the packages:
 
     ```bash
-    npm install your-package
+    npm install
     ```
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+  <Step title="Start the API">
+    Start the API with `npm run api`. It listens on port `8000` and stores its configuration in the file set by `CONFIG_PATH`, which defaults to `/data/config.json`.
+
+    For a local run, point `CONFIG_PATH` at a folder you can write to:
 
     ```bash
-    your-cli init
+    CONFIG_PATH=./data/config.json npm run api
+    ```
+
+    When the file does not exist yet, the API writes the default configuration to it. Set `PORT` to use a port other than `8000`.
+  </Step>
+  <Step title="Start the web app">
+    In a second terminal, start the Vite dev server with `npm run dev`. It runs on port `5173` and forwards every `/api` request to `API_PROXY_TARGET`, which defaults to `http://api:8000`.
+
+    That default is a container hostname. On your machine, point the proxy at the API you started:
+
+    ```bash
+    API_PROXY_TARGET=http://localhost:8000 npm run dev
     ```
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+  <Step title="Open the dashboard">
+    Open `http://localhost:5173` in your browser. The Control Center opens on the **Dashboard** page.
 
-    ```bash
-    your-cli start
-    ```
+    The default monitored services include `http://web:5173/`, a container hostname. On your machine, that service shows as down until you change its URL on the **Configuration** page.
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Build for production
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+Run `npm run build` to create a production build of the web app in `dist/`. Run `npm run preview` to serve that build locally.
+
+```bash
+npm run build
+npm run preview
+```
