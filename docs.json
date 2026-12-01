@@ -15,6 +15,12 @@
         "pages": [
           "index"
         ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "configuration"
+        ]
       }
     ],
     "global": {

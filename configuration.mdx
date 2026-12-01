@@ -1,0 +1,242 @@
+---
+title: "Configuration reference"
+description: "Every HISN Control Center configuration field with its default and allowed values, and the API endpoints that read and update it."
+---
+
+The HISN Control Center API keeps its configuration in a JSON file. You change it on the **Configuration** page of the web app or with `PUT /api/config`. Both paths use the same validation rules.
+
+## Where the configuration is stored
+
+The API reads and writes the file set by the `CONFIG_PATH` environment variable. The default is `/data/config.json`.
+
+- When the file does not exist, the API writes the default configuration to it at startup.
+- Each save writes to a temporary file first and then replaces the configuration file.
+
+<Warning>
+  If the stored file cannot be parsed or fails validation, the API logs a warning, loads the defaults and writes them over the file. Keep a copy of the file before you edit it by hand.
+</Warning>
+
+## Fields
+
+| Field | Type | Default | Allowed values |
+| --- | --- | --- | --- |
+| `appName` | string | `"HISN Control Center"` | 2 to 60 characters after trimming whitespace |
+| `environment` | string | `"production"` | `production`, `staging` or `development` |
+| `logLevel` | string | `"info"` | `debug`, `info`, `warn` or `error` |
+| `logRetention` | integer | `500` | Whole number from 50 to 2000 |
+| `refreshInterval` | integer | `10` | Whole number of seconds from 5 to 120 |
+| `privacyMode` | boolean | `true` | `true` or `false` |
+| `telemetry` | boolean | `false` | `true` or `false` |
+| `auditTrail` | boolean | `true` | `true` or `false` |
+| `services` | array | Two services, see [`services`](#services) | 1 to 6 entries |
+
+### `appName`
+
+The application name. The web app shows it in the browser tab.
+
+### `environment`
+
+The deployment environment label. The web app shows it in the sidebar and the top bar, and the API includes it in configuration log entries.
+
+### `logLevel`
+
+The lowest level the API records. Entries below this level are not added to the log buffer. Levels from lowest to highest are `debug`, `info`, `warn` and `error`.
+
+### `logRetention`
+
+The number of log events the API keeps in its buffer. When the buffer is full, the oldest events are dropped. Lowering this value trims the buffer as soon as you save.
+
+### `refreshInterval`
+
+The number of seconds between refreshes on the **Dashboard** and **Service Status** pages.
+
+### `privacyMode`
+
+When `true`, the sidebar shows **Privacy enforced** and the API logs `Privacy mode active` at startup. When `false`, the sidebar shows **Privacy mode off**.
+
+### `telemetry`
+
+Shown as **Anonymous usage telemetry** on the **Configuration** page. Off by default.
+
+### `auditTrail`
+
+Shown as **Governance audit trail** on the **Configuration** page. On by default.
+
+### `services`
+
+The endpoints the API probes for the **Service Status** page. Each entry has these fields:
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `name` | Yes | 2 to 40 characters after trimming whitespace |
+| `url` | Yes | A valid `http://` or `https://` URL |
+| `id` | No | Letters, digits and hyphens, up to 40 characters. The API generates an `svc-` ID when the value is missing, invalid or a duplicate. |
+
+The default list contains two services:
+
+```json
+[
+  { "id": "web-gateway", "name": "HISN Web Gateway", "url": "http://web:5173/" },
+  { "id": "core-api", "name": "HISN Core API", "url": "http://127.0.0.1:8000/api/health" }
+]
+```
+
+The API also monitors the configuration store as **Configuration Store** (`config-store`). It is not part of `services` and does not count toward the limit of 6.
+
+### Missing fields
+
+When you send a configuration, the API fills in missing fields as follows:
+
+- `appName`, `environment`, `logLevel`, `privacyMode`, `telemetry`, `auditTrail` and `services` fall back to their defaults.
+- `logRetention` and `refreshInterval` have no fallback. Omitting either one fails validation.
+
+## API endpoints
+
+The API listens on the port set by `PORT` (default `8000`). Every response is JSON. A request to any other path or method returns `404` with `{ "error": "Not found" }`.
+
+### Get the configuration
+
+`GET /api/config` returns the current configuration.
+
+```json
+{
+  "config": {
+    "appName": "HISN Control Center",
+    "environment": "production",
+    "logLevel": "info",
+    "logRetention": 500,
+    "refreshInterval": 10,
+    "privacyMode": true,
+    "telemetry": false,
+    "auditTrail": true,
+    "services": [
+      { "id": "web-gateway", "name": "HISN Web Gateway", "url": "http://web:5173/" },
+      { "id": "core-api", "name": "HISN Core API", "url": "http://127.0.0.1:8000/api/health" }
+    ]
+  }
+}
+```
+
+### Update the configuration
+
+`PUT /api/config` validates the JSON body, saves it to the configuration file and applies it right away. Send the full configuration object.
+
+```bash
+curl -X PUT http://localhost:8000/api/config \
+  -H "content-type: application/json" \
+  -d '{
+    "appName": "HISN Control Center",
+    "environment": "staging",
+    "logLevel": "debug",
+    "logRetention": 1000,
+    "refreshInterval": 15,
+    "privacyMode": true,
+    "telemetry": false,
+    "auditTrail": true,
+    "services": [
+      { "id": "core-api", "name": "HISN Core API", "url": "http://127.0.0.1:8000/api/health" }
+    ]
+  }'
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| `200` | `{ "config": { ... } }` | The configuration was saved. |
+| `400` | `{ "error": "Invalid JSON body" }` | The body is not valid JSON. |
+| `400` | `{ "error": "Payload too large" }` | The body is larger than 64 KB. |
+| `422` | `{ "error": "Validation failed", "errors": { ... } }` | One or more fields failed validation. |
+| `500` | `{ "error": "Internal server error" }` | The API could not write the configuration file. The previous configuration stays active. |
+
+The `errors` object maps each invalid field to a message. Service errors use the entry index, for example `services.0.url`:
+
+```json
+{
+  "error": "Validation failed",
+  "errors": {
+    "refreshInterval": "Refresh interval must be between 5 and 120 seconds.",
+    "services.0.url": "Enter a valid http(s) URL."
+  }
+}
+```
+
+### Check API health
+
+`GET /api/health` returns `200` while the API is running.
+
+```json
+{ "status": "ok", "uptimeSec": 3600 }
+```
+
+### Get metrics
+
+`GET /api/metrics` returns the data behind the **Dashboard** page:
+
+- `startedAt` and `uptimeSec`
+- `requests`: total API requests, errors and error rate
+- `samples`: request, error, memory and load samples taken every 5 seconds, up to the last 60
+- `memory`, `cpu` and `runtime` details of the host and the API process
+- `logs`: log event counts by level
+- `services`: overall status and per-service results. Results are reused for up to 6 seconds before the API probes again.
+- `config`: the current configuration
+- `recentLogs`: the 6 most recent log events, newest first
+
+### List log events
+
+`GET /api/logs` returns log events from the buffer, newest first.
+
+| Query parameter | Default | Description |
+| --- | --- | --- |
+| `level` | `all` | Return only `debug`, `info`, `warn` or `error` events. |
+| `q` | None | Case-insensitive text to match in the event message or source. |
+| `limit` | `200` | Number of events to return, from 1 to 500. |
+
+```json
+{
+  "entries": [
+    {
+      "id": 12,
+      "ts": "2026-12-01T06:20:00.000Z",
+      "level": "info",
+      "source": "config",
+      "message": "Configuration saved (environment: staging, log level: debug)"
+    }
+  ],
+  "counts": { "total": 12, "debug": 0, "info": 11, "warn": 1, "error": 0 },
+  "cap": 1000,
+  "checkedAt": "2026-12-01T06:20:05.000Z"
+}
+```
+
+`cap` is the current `logRetention` value.
+
+### Get service status
+
+`GET /api/services` probes every service in `services` and the configuration store, then returns the results.
+
+```json
+{
+  "checkedAt": 1764570000000,
+  "overall": "operational",
+  "items": [
+    {
+      "id": "core-api",
+      "name": "HISN Core API",
+      "url": "http://127.0.0.1:8000/api/health",
+      "status": "operational",
+      "latencyMs": 12,
+      "detail": null,
+      "uptimePct": 100,
+      "checks": 40,
+      "history": [{ "t": 1764570000000, "status": "operational", "ms": 12 }]
+    }
+  ]
+}
+```
+
+Each probe returns one of three statuses:
+
+- `operational`: the endpoint returned a 2xx response within 800 ms.
+- `degraded`: the endpoint returned a 2xx response but took longer than 800 ms.
+- `down`: the endpoint returned a non-2xx status, did not respond within 4 seconds or could not be reached. `detail` says which.
+
+`overall` is `down` when any item is down, `degraded` when any item is degraded, and `operational` otherwise. `history` holds up to the last 40 checks, and `uptimePct` is the share of those checks that were not `down`.
