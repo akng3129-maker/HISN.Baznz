@@ -1,0 +1,50 @@
+---
+title: "Quickstart"
+description: "Run the HISN Control Center web app and API on your own server in Syria and open the dashboard in your browser."
+---
+
+HISN Control Center is self-hosted. You run the web app and the API on your own server, and the dashboard is served from that server. Host the Control Center on a server in Syria so the app and its configuration file stay in the country.
+
+## Prerequisites
+
+- A server in Syria with [Node.js](https://nodejs.org) and npm installed.
+- A copy of the HISN Control Center source code on that server.
+
+## Run the Control Center
+
+<Steps>
+  <Step title="Install dependencies">
+    In the project folder, install the packages:
+
+    ```bash
+    npm install
+    ```
+  </Step>
+  <Step title="Start the API">
+    Start the API and choose where it stores its configuration file:
+
+    ```bash
+    CONFIG_PATH=./data/config.json npm run api
+    ```
+
+    The API listens on port `8000`. Set `PORT` to use another port. When you omit `CONFIG_PATH`, the API uses `/data/config.json`. See [Configuration reference](/configuration) for both variables.
+  </Step>
+  <Step title="Start the web app">
+    In a second terminal, start the web app and point it at the API:
+
+    ```bash
+    API_PROXY_TARGET=http://localhost:8000 npm run dev
+    ```
+
+    The web app listens on port `5173` and forwards every request under `/api` to `API_PROXY_TARGET`. When you omit `API_PROXY_TARGET`, the web app forwards to `http://api:8000`, the API's hostname in a container setup.
+  </Step>
+  <Step title="Open the dashboard">
+    Open `http://localhost:5173` in a browser on the server. From another computer, use the server's IP address instead of `localhost`, for example `http://<server-ip>:5173`. The web app only accepts the hostnames `localhost`, `127.0.0.1` and `web`, so a domain name pointing at the server does not work.
+
+    The app opens on **Dashboard**. Use the sidebar to switch to **System Logs**, **Configuration** and **Service Status**.
+  </Step>
+</Steps>
+
+<Warning>
+  The API does not require a login. Anyone who can reach ports `5173` or `8000` can read logs and change the configuration. Allow access only from networks you trust.
+</Warning>
