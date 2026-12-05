@@ -48,3 +48,18 @@ HISN Control Center is self-hosted. You run the web app and the API on your own 
 <Warning>
   The API does not require a login. Anyone who can reach ports `5173` or `8000` can read logs and change the configuration. Allow access only from networks you trust.
 </Warning>
+
+## Install the app on your desktop or phone
+
+You can install HISN Control Center as an app, so it opens in its own window from your desktop or home screen.
+
+1. Open the dashboard in your browser.
+2. Click **Install app** in the top bar and confirm the browser prompt.
+
+When your browser does not show a prompt, **Install app** shows instructions instead. Open your browser menu and choose **Install HISN** or **Add to Home screen**.
+
+The installed app loads every page from your server, the same as the browser. It does not work offline, so your server must be reachable. The installed app hides the **Install app** button.
+
+<Note>
+  Browsers offer installation only for pages served over HTTPS or from `localhost`. On another computer, opening `http://<server-ip>:5173` does not let you install the app.
+</Note>
