@@ -1,0 +1,141 @@
+---
+title: "Owner sessions"
+description: "Sign in to the HISN Control Center API as the owner, list and revoke server-side sessions, and configure the owner credential and session lifetimes."
+---
+
+The HISN Control Center API can sign in the owner with a server-side session. You exchange the owner credential once for a session. The API stores the session on your server and gives the browser only a signed, `HttpOnly` cookie. Because the API keeps the session record, it can revoke a session immediately, and a revoked session stays revoked after a restart.
+
+<Note>
+  Owner sessions protect only the routes under `/api/owner/`. The configuration, logs, metrics, health and service status endpoints still do not require a login.
+</Note>
+
+## Turn on owner sessions
+
+Set `HISN_OWNER_TOKEN` when you start the API:
+
+```bash
+HISN_OWNER_TOKEN='<owner credential>' CONFIG_PATH=./data/config.json npm run api
+```
+
+When `HISN_OWNER_TOKEN` is not set, every owner route returns `503` with `{ "error": "Owner authentication is not configured" }`. The API logs at startup whether owner session authentication is enabled.
+
+The API reads the owner credential and the signing secret only inside its own process. It never returns them in a response or writes them to the log.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `HISN_OWNER_TOKEN` | None | The owner credential you send to sign in. Required to turn on owner sessions. |
+| `HISN_SESSION_SECRET` | Derived from `HISN_OWNER_TOKEN` | The key that signs session cookies. The API uses it only when it is at least 32 characters long. |
+| `HISN_SESSION_TTL_MS` | `43200000` (12 hours) | The absolute lifetime of a session, in milliseconds. |
+| `HISN_SESSION_IDLE_MS` | `1800000` (30 minutes) | How long a session can go unused before it expires, in milliseconds. |
+| `SESSIONS_PATH` | `sessions.json` in the folder of `CONFIG_PATH` | The file where the API stores sessions. With the default `CONFIG_PATH`, this is `/data/sessions.json`. |
+
+<Warning>
+  When you do not set `HISN_SESSION_SECRET`, the API derives the signing key from `HISN_OWNER_TOKEN`. Changing the owner credential then signs out every session.
+</Warning>
+
+## Required headers
+
+Every request to a route under `/api/owner/` must send these headers:
+
+| Header | Value | When |
+| --- | --- | --- |
+| `x-hisn-owner-request` | `1` | Every owner request, including sign-in. Without it, the API returns `400` with `{ "error": "Missing owner request header" }`. |
+| `x-hisn-csrf` | The `csrfToken` from sign-in | Every request other than `GET` and `HEAD`. A missing or wrong token returns `403` with `{ "error": "Invalid CSRF token" }`. |
+
+The API returns `csrfToken` only once, in the sign-in response. Keep it for as long as you use the session.
+
+## Session cookie
+
+Sign-in sets the `hisn_owner_session` cookie with `HttpOnly`, `Path=/` and `SameSite=Strict`. Its `Max-Age` matches the session lifetime.
+
+The API adds `Secure` when the request arrives over HTTPS, when a proxy sends `x-forwarded-proto: https`, or when `NODE_ENV` is `production`.
+
+## Sign in
+
+`POST /api/owner/session` checks the owner credential and starts a session.
+
+```bash
+curl -i -X POST http://localhost:8000/api/owner/session \
+  -H "content-type: application/json" \
+  -H "x-hisn-owner-request: 1" \
+  -d '{ "credential": "<owner credential>" }'
+```
+
+```json
+{
+  "authenticated": true,
+  "sessionId": "<session id>",
+  "csrfToken": "<CSRF token>",
+  "session": {
+    "id": "<session id>",
+    "createdAt": "2026-12-09T23:00:00.000Z",
+    "lastSeenAt": "2026-12-09T23:00:00.000Z",
+    "expiresAt": "2026-12-10T11:00:00.000Z",
+    "current": true
+  }
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| `200` | The session, as above | The credential is correct. The response sets the session cookie. |
+| `400` | `{ "error": "Missing owner request header" }` | The `x-hisn-owner-request` header is missing. |
+| `401` | `{ "error": "Invalid owner credential" }` | The credential is missing or wrong. |
+| `429` | `{ "error": "Too many sign-in attempts. Try again later." }` | One IP address had 8 failed sign-ins within 10 minutes. The `retry-after` header gives the seconds to wait. |
+| `503` | `{ "error": "Owner authentication is not configured" }` | `HISN_OWNER_TOKEN` is not set. |
+
+The API logs each rejected sign-in as a `warn` event with the client IP address.
+
+## Check the current session
+
+`GET /api/owner/session` returns `200` with `{ "authenticated": true, "session": { ... } }` when the cookie belongs to an active session.
+
+A missing, altered, expired or revoked session returns `401` with `{ "error": "Invalid or expired owner session" }` and clears the cookie. Every other owner route responds the same way to an invalid session.
+
+## List active sessions
+
+`GET /api/owner/sessions` returns every active session, newest first, and the number of active sessions. `current` is `true` for the session that made the request.
+
+```json
+{
+  "sessions": [
+    {
+      "id": "<session id>",
+      "createdAt": "2026-12-09T23:00:00.000Z",
+      "lastSeenAt": "2026-12-09T23:10:00.000Z",
+      "expiresAt": "2026-12-10T11:00:00.000Z",
+      "current": true
+    }
+  ],
+  "active": 1
+}
+```
+
+Expired and revoked sessions are not listed. The API keeps at most 50 sessions and removes the oldest when it needs room.
+
+## Sign out
+
+`DELETE /api/owner/session` revokes the current session, clears the cookie and returns `{ "ok": true, "revoked": true }`. Send the `x-hisn-csrf` header.
+
+Other sessions stay signed in. Sending the old cookie again returns `401`.
+
+## Sign out every session
+
+`POST /api/owner/sessions/revoke-all` revokes every active session, including the current one, and clears the cookie. Send the `x-hisn-csrf` header.
+
+```json
+{ "ok": true, "revoked": 3 }
+```
+
+`revoked` is the number of sessions the API signed out. Every cookie issued before this request returns `401` afterwards.
+
+## When a session ends
+
+A session stops working when any of these happens:
+
+- It reaches its absolute lifetime, set by `HISN_SESSION_TTL_MS`.
+- It is not used for longer than `HISN_SESSION_IDLE_MS`. Each request with the session resets this timer.
+- You sign it out, or you sign out every session.
+- The signing key changes.
+
+The API saves sessions to `SESSIONS_PATH` and loads them at startup. A session that was active before a restart stays active, and a revoked session stays revoked.
