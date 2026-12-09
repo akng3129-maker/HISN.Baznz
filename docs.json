@@ -20,7 +20,8 @@
       {
         "group": "Reference",
         "pages": [
-          "configuration"
+          "configuration",
+          "owner-sessions"
         ]
       }
     ],
