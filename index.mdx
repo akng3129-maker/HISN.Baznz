@@ -5,7 +5,7 @@ description: "HISN Control Center is a web app for monitoring HISN services, rea
 
 HISN Control Center is the monitoring and configuration app for HISN. It has two parts:
 
-- A React web app, served by Vite, with four pages for day-to-day operations.
+- A React web app, served by Vite, with five pages for day-to-day operations.
 - A Node.js API that collects metrics, keeps a buffer of log events, probes your services and stores the configuration in a JSON file.
 
 The web app forwards every request under `/api` to the API, so you run both together.
@@ -27,9 +27,12 @@ HISN Control Center is self-hosted: you run the web app and the API yourself, on
   <Card title="Service Status" icon="server">
     Health, latency and uptime of every monitored endpoint and the configuration store, with an overall status banner.
   </Card>
+  <Card title="Intellectual Property" icon="shield">
+    The project owner's intellectual property and ownership declaration for HISN.
+  </Card>
 </CardGroup>
 
-The app opens on **Dashboard** at `/dashboard`. The other pages live at `/system-logs`, `/configuration` and `/service-status`.
+The app opens on **Dashboard** at `/dashboard`. The other pages live at `/system-logs`, `/configuration`, `/service-status` and `/ownership`.
 
 <Card title="Configuration reference" icon="sliders" href="/configuration">
   Every configuration field with its default and allowed values, and the API endpoints that read and update it.
