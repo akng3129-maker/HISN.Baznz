@@ -41,9 +41,32 @@ HISN Control Center is self-hosted. You run the web app and the API on your own 
   <Step title="Open the dashboard">
     Open `http://localhost:5173` in a browser on the server. From another computer, use the server's IP address instead of `localhost`, for example `http://<server-ip>:5173`. The web app only accepts the hostnames `localhost`, `127.0.0.1` and `web`, so a domain name pointing at the server does not work.
 
-    The app opens on **Dashboard**. Use the sidebar to switch to **System Logs**, **Configuration** and **Service Status**.
+    The app opens on **Dashboard**. Use the sidebar to switch to **System Logs**, **Configuration**, **Service Status** and **Intellectual Property**.
   </Step>
 </Steps>
+
+## Choose the interface language
+
+The app opens in Syrian Arabic by default. To switch languages, open the language menu next to the globe icon in the top bar and pick a language. The menu lists each language by its own name:
+
+| Language | Code | Direction |
+| --- | --- | --- |
+| العربية (سوريا) | `ar-SY` | Right to left |
+| English | `en` | Left to right |
+| Türkçe | `tr` | Left to right |
+| Français | `fr` | Left to right |
+| Deutsch | `de` | Left to right |
+| Español | `es` | Left to right |
+| Русский | `ru` | Left to right |
+| 简体中文 | `zh-CN` | Left to right |
+| فارسی | `fa` | Right to left |
+| اردو | `ur` | Right to left |
+
+The whole interface switches at once, including the layout direction and the format of numbers, dates and times. The app saves your choice in the browser, so the same browser opens in that language next time. Each browser keeps its own choice.
+
+The labels in these docs use the English interface. Text that a language does not translate yet appears in English.
+
+In Arabic, the **Intellectual Property** page shows the declaration's Arabic text, which is the authoritative version. In every other language, the page shows an English version.
 
 <Warning>
   The configuration, logs, metrics and service status endpoints do not require a login, even when you turn on [owner sessions](/owner-sessions). Anyone who can reach ports `5173` or `8000` can read logs and change the configuration. Allow access only from networks you trust.
